@@ -17,6 +17,7 @@ import {
   createPersistedPromptControl,
   openPromptSettings,
   persistPromptUiState,
+  readPromptConfig,
   type GenuiPromptControl,
   type GenuiPromptSettings,
   type GenuiPromptUiControl,
@@ -149,7 +150,7 @@ export function apply(ctx: Context, config: Config): void {
   // The endpoint must read through this indirection because settings attach
   // asynchronously after the web route has already been registered.
   let currentControl: Pick<GenuiPromptControl, 'mode' | 'set'> = promptControl
-  let showPromptToggle = config.showPromptToggle !== false
+  let showPromptToggle = readPromptConfig(config).showPromptToggle
   let persistUi: ((state: { mode: GenuiPromptMode; showPromptToggle: boolean }) => void) | undefined
   let persistedAttached = false
   const endpointControl: GenuiPromptUiControl = {
@@ -165,17 +166,29 @@ export function apply(ctx: Context, config: Config): void {
     persisted: () => persistedAttached,
   }
 
-  // Authoring starts at standard; disposal keeps a reloaded plugin from leaking the section.
+  // Honor the stored tier immediately. Disposal keeps a reloaded plugin from leaking the section.
+  const applyStoredPrompt = () => {
+    const stored = readPromptConfig(config)
+    promptControl.set(stored.mode)
+    showPromptToggle = stored.showPromptToggle
+  }
   ctx.effect(() => {
-    promptControl.set(DEFAULT_PROMPT_MODE)
+    applyStoredPrompt()
     return () => promptControl.set('off')
   }, 'dsh-genui: prompt mode state')
+
+  // A volatile-only settings edit updates the references in place and does not remount.
+  // The event is emitted by the host loader and is not part of the Cordis core event map.
+  const listen = ctx.on as unknown as ((name: string, listener: () => void) => void) | undefined
+  if (typeof listen === 'function') {
+    listen('loader/volatile-update', applyStoredPrompt)
+  }
 
   ctx.inject(['settings'], (settingsCtx) => {
     const settings = (settingsCtx as Context & { settings: PromptSettingsHost }).settings
     const scope = openPromptSettings(settings, {
       configMode: config.promptMode,
-      configEnabled: config.promptEnabled !== false,
+      configEnabled: config.promptEnabled,
       configShowPromptToggle: config.showPromptToggle,
       schema: PromptSettings,
     })
