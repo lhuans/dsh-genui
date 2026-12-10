@@ -7,6 +7,8 @@ import {
   findPromptSettingsEntry,
   openPromptSettings,
   persistPromptUiState,
+  readPromptConfig,
+  readVolatile,
   type GenuiPromptControl,
   type GenuiPromptSettings,
   type GenuiPromptUiControl,
@@ -294,6 +296,35 @@ describe('createGenuiPromptControlHandler', () => {
   })
 })
 
+describe('readVolatile', () => {
+  it('returns plain strings and booleans unchanged', () => {
+    expect(readVolatile('plus')).toBe('plus')
+    expect(readVolatile(false)).toBe(false)
+    expect(readVolatile(undefined)).toBeUndefined()
+  })
+
+  it('reads a volatile reference', () => {
+    expect(readVolatile({ get: () => 'mini' })).toBe('mini')
+    expect(readVolatile({ get: () => false })).toBe(false)
+  })
+})
+
+describe('readPromptConfig', () => {
+  it('resolves volatile holders and sees a later write', () => {
+    let mode = 'plus'
+    let show = false
+    const config = {
+      promptMode: { get: () => mode },
+      promptEnabled: { get: () => true },
+      showPromptToggle: { get: () => show },
+    }
+    expect(readPromptConfig(config)).toEqual({ mode: 'plus', showPromptToggle: false })
+    mode = 'off'
+    show = true
+    expect(readPromptConfig(config)).toEqual({ mode: 'off', showPromptToggle: true })
+  })
+})
+
 describe('openPromptSettings', () => {
   it('keeps the DSH 0.1 register namespace', () => {
     const register = vi.fn(() => ({
@@ -319,6 +350,25 @@ describe('openPromptSettings', () => {
       promptEnabled: true,
       showPromptToggle: true,
     })
+  })
+
+  it('reads volatile config references on each get', () => {
+    let mode = 'plus'
+    let show = false
+    const scope = openPromptSettings({
+      describe: () => [],
+      update: async () => {},
+    }, {
+      configMode: { get: () => mode },
+      configEnabled: { get: () => true },
+      configShowPromptToggle: { get: () => show },
+      schema: {},
+    })
+    expect(scope?.get()).toEqual({ mode: 'plus', enabled: true, showPromptToggle: false })
+    mode = 'mini'
+    show = true
+    expect(scope?.get()).toEqual({ mode: 'mini', enabled: true, showPromptToggle: true })
+    expect(resolvePromptMode(scope?.get())).toBe('mini')
   })
 
   it('falls back to the bundled entry id before describe can see this plugin', async () => {

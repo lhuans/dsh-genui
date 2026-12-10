@@ -92,11 +92,47 @@ function mentionsPromptSettings(descriptor: PromptSettingsDescriptor): boolean {
 }
 
 /**
+ * Read a Config field that DSH may pass as a volatile reference.
+ * Plain values are returned unchanged so older hosts keep working.
+ * @param value - a stored config value, or a `{ get }` reference around one.
+ */
+export function readVolatile(value: unknown): unknown {
+  if (
+    value !== null
+    && typeof value === 'object'
+    && typeof (value as { get?: unknown }).get === 'function'
+  ) {
+    return (value as { get: () => unknown }).get()
+  }
+  return value
+}
+
+/**
+ * Resolve the stored prompt tier and composer-button visibility.
+ * Volatile references are read at call time, so a later settings edit is visible
+ * without remounting the plugin.
+ * @param config - plugin config, with volatile fields either unwrapped or still referenced.
+ */
+export function readPromptConfig(config: {
+  promptMode?: unknown
+  promptEnabled?: unknown
+  showPromptToggle?: unknown
+}): { mode: GenuiPromptMode; showPromptToggle: boolean } {
+  return {
+    mode: resolvePromptMode({
+      mode: readVolatile(config.promptMode),
+      enabled: readVolatile(config.promptEnabled) !== false,
+    }),
+    showPromptToggle: readVolatile(config.showPromptToggle) !== false,
+  }
+}
+
+/**
  * Open the settings scope for the prompt mode.
  * @param settings - host settings service.
- * @param options.configMode - resolved Config `promptMode`, when one was stored.
- * @param options.configEnabled - resolved Config `promptEnabled`.
- * @param options.configShowPromptToggle - resolved Config `showPromptToggle`.
+ * @param options.configMode - Config `promptMode`, plain or a volatile reference.
+ * @param options.configEnabled - Config `promptEnabled`, plain or a volatile reference.
+ * @param options.configShowPromptToggle - Config `showPromptToggle`, plain or a volatile reference.
  * @param options.schema - legacy `settings.register` schema.
  * @returns A get/update scope, or undefined when this host cannot persist the choice.
  */
@@ -104,7 +140,7 @@ export function openPromptSettings(
   settings: PromptSettingsHost,
   options: {
     configMode?: unknown
-    configEnabled: boolean
+    configEnabled: unknown
     configShowPromptToggle?: unknown
     schema: unknown
   },
@@ -115,11 +151,14 @@ export function openPromptSettings(
   if (typeof settings.update !== 'function') return undefined
   const update = settings.update.bind(settings)
   return {
-    get: () => ({
-      mode: isGenuiPromptMode(options.configMode) ? options.configMode : undefined,
-      enabled: options.configEnabled,
-      showPromptToggle: options.configShowPromptToggle !== false,
-    }),
+    get: () => {
+      const mode = readVolatile(options.configMode)
+      return {
+        mode: isGenuiPromptMode(mode) ? mode : undefined,
+        enabled: readVolatile(options.configEnabled) !== false,
+        showPromptToggle: readVolatile(options.configShowPromptToggle) !== false,
+      }
+    },
     update(patch) {
       const described = typeof settings.describe === 'function' ? settings.describe() : []
       const ns = findPromptSettingsEntry(described) ?? 'genui'
