@@ -1,7 +1,7 @@
 # GenUI prompt + card rendering for DeepSeek Harness Web.
 # Install: dsh plugin --profile web add dsh-genui
 - insert:
-    - id: genui
+    - id: dsh-genui
       name: dsh-genui
       config:
         sectionOrder: 80
