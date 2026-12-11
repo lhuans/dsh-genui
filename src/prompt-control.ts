@@ -64,11 +64,12 @@ export interface PromptSettingsHost {
   update?: (ns: string, patch: PromptConfigPatch) => Promise<void>
 }
 
-const PROMPT_ENTRY_PREFERENCE = ['genui', 'dsh-genui']
+const PROMPT_ENTRY_PREFERENCE = ['dsh-genui', 'genui']
 
 /**
  * Pick the profile entry that owns this plugin's live prompt fields.
- * The bundled patch uses `genui`; a hand-written entry may use the package name.
+ * The bundled patch uses the package name `dsh-genui`; a hand-written or
+ * pre-rename entry may still use the old `genui` id.
  * @param descriptors - rows from `settings.describe()`.
  * @returns The entry id to pass to `settings.update`, when one row is ours.
  */
@@ -161,7 +162,7 @@ export function openPromptSettings(
     },
     update(patch) {
       const described = typeof settings.describe === 'function' ? settings.describe() : []
-      const ns = findPromptSettingsEntry(described) ?? 'genui'
+      const ns = findPromptSettingsEntry(described) ?? 'dsh-genui'
       return update(ns, {
         promptMode: patch.mode,
         promptEnabled: patch.mode !== 'off',

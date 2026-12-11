@@ -378,7 +378,7 @@ describe('openPromptSettings', () => {
       update,
     }, { configMode: 'standard', configEnabled: true, schema: {} })
     await scope?.update({ mode: 'off', enabled: false, showPromptToggle: true })
-    expect(update).toHaveBeenCalledWith('genui', {
+    expect(update).toHaveBeenCalledWith('dsh-genui', {
       promptMode: 'off',
       promptEnabled: false,
       showPromptToggle: true,
@@ -387,7 +387,14 @@ describe('openPromptSettings', () => {
 })
 
 describe('findPromptSettingsEntry', () => {
-  it('prefers the bundled genui id over another row that mentions the field', () => {
+  it('prefers the bundled dsh-genui id over the pre-rename genui id', () => {
+    expect(findPromptSettingsEntry([
+      { ns: 'genui', value: { promptEnabled: true }, schema: { dict: { promptMode: 1 } } },
+      { ns: 'dsh-genui', value: { promptEnabled: true }, schema: { dict: { promptMode: 1 } } },
+    ])).toBe('dsh-genui')
+  })
+
+  it('keeps writing to a hand-written genui entry when the bundled id is absent', () => {
     expect(findPromptSettingsEntry([
       { ns: 'other', value: { promptEnabled: true }, schema: {} },
       { ns: 'genui', value: {}, schema: { dict: { promptMode: 1 } } },
