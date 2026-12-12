@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test
+
+  dsh-compatibility:
+    # An install refused by the plugin manager never reaches the plugin code, so
+    # the declared ranges are exercised against real DSH releases on every change.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: ['0.2.2-rc.5', '0.3.0-rc.1']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.21.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the package
+        run: pnpm build
+
+      - name: Pack the package
+        run: npm pack --pack-destination "$RUNNER_TEMP"
+
+      - name: Install the DSH release under test
+        run: npm install --global "@deepseek-ai/dsh@${{ matrix.dsh }}"
+
+      - name: Install the packed plugin without a version exemption
+        env:
+          DSH_HOME: ${{ runner.temp }}/dsh-home
+        run: |
+          dsh plugin --profile compat add "$RUNNER_TEMP"/dsh-genui-*.tgz
+          dsh --profile compat --dump-config | grep -q 'name: dsh-genui'
