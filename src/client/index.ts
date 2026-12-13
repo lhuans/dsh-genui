@@ -10,6 +10,7 @@ import { captureBuiltinAssistant, type AssistantStepEntry } from './builtin-assi
 import { borrowReasoningBody, releaseBorrowedReasoningBody, type BorrowableSlotEntry } from './reasoning-body.ts'
 import { en, zh, type PromptModeCopy } from './prompt-mode-copy.ts'
 import { PromptToggleButton } from './prompt-toggle-button.tsx'
+import { GenuiFenceLayer, SCHEMA_FENCE_LANGUAGES } from './fence-layer.tsx'
 import { GenuiBundleConfig } from './genui-bundle-config.tsx'
 import {
   fetchPromptUiState,
@@ -52,7 +53,26 @@ export function apply(ctx: Context): void {
   // abdicates to the built-in assistant-step (schemaJson shows as a Markdown
   // code fence — the failure mode users hit).
   host.slots.inject('conversation.chat.node', () => registerAssistantStep(host))
+  registerSchemaFences(host)
   ctx.effect(() => watchComposerToggle(host), 'dsh-genui: composer prompt toggle')
+}
+
+/**
+ * Render \`\`\`schemaJson fences through the official Markdown fence seam.
+ * Chat dispatches every fence of the transcript to this slot by language, so
+ * the layer covers the surfaces this plugin does not repaint itself — thinking
+ * rows, and a reply the built-in assistant view paints when the shadow above
+ * is not the occupant (for example after a third-party entry outranks it).
+ * @param host - browser Cordis context with the slot service.
+ */
+function registerSchemaFences(host: Context & { slots: AssistantSlotLedger & { inject(name: string, register: () => () => void): () => void } }): void {
+  for (const key of SCHEMA_FENCE_LANGUAGES) {
+    host.slots.inject('conversation.chat.markdown.fence', () => host.slots.register({
+      name: 'conversation.chat.markdown.fence',
+      key,
+      id: 'dsh-genui/fence/' + key,
+    }, GenuiFenceLayer))
+  }
 }
 
 /**
