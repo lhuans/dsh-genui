@@ -6,7 +6,6 @@
 import { Component, Fragment, memo, useMemo, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { JsonBlock } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ICustomAction } from '@opentiny/genui-sdk-vue/renderer'
 import { blockBelongsToGroupPart, type GenuiAssistantNodeViewProps } from './assistant-props.ts'
 import {
   bindPresentation, useBuiltinAssistant, type BuiltinAssistant,
@@ -15,6 +14,7 @@ import { GenuiTextBody } from './GenuiTextBody.tsx'
 import { MarkdownText } from './host-markdown.ts'
 import { markdownLabels, type GenuiMarkdownLabels } from './markdown-labels.ts'
 import { MESSAGE_IMAGES_SLOT, REASONING_BODY_SLOT } from './reasoning-body.ts'
+import { createContinueActions } from './continue-actions.ts'
 import css from './genui-assistant.module.css'
 
 /** Priority below the built-in assistant-step (0) so this entry wins. */
@@ -79,28 +79,7 @@ const AssistantReply = memo(function AssistantReply(props: GenuiAssistantNodeVie
     }
   }, [fileMentions, injectedMentions, owner])
   const labels = useMemo(() => markdownLabels(t), [t])
-  const customActions = useMemo<Record<string, ICustomAction>>(() => ({
-    continueChat: {
-      name: 'continueChat',
-      description: 'Continue the chat with a follow-up user message.',
-      // Match GenUI Chat: short button label + card state (formData, …) for the model.
-      execute: (params, context) => {
-        const message = typeof params === 'object' && params !== null && 'message' in params
-          ? String((params as { message: unknown }).message)
-          : ''
-        if (message.trim().length === 0 || inputActions === undefined) return
-        let stateJson = '{}'
-        try {
-          stateJson = JSON.stringify(context?.state ?? {})
-        } catch {
-          stateJson = '{}'
-        }
-        const draft = `${message},相关参数为：${stateJson}`
-        inputActions.setDraft(draft)
-        inputActions.submit()
-      },
-    },
-  }), [inputActions])
+  const customActions = useMemo(() => createContinueActions(inputActions), [inputActions])
 
   const blocks = data.blocks
   const rendered: ReactNode[] = []
