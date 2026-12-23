@@ -17,10 +17,10 @@ const DSH_PEERS = [
 ] as const
 
 /** Releases this package claims in its manifest. */
-const SUPPORTED = ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1'] as const
+const SUPPORTED = ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0'] as const
 
 /** The next DSH line, which is not claimed. */
-const REFUSED = ['0.4.0-0', '0.4.0-alpha.1', '0.4.0'] as const
+const REFUSED = ['0.4.1-0', '0.4.1-alpha.1', '0.4.1', '0.5.0-0', '0.5.0-alpha.1', '0.5.0'] as const
 
 const manifest = JSON.parse(
   readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
@@ -55,5 +55,15 @@ describe('declared DSH compatibility', () => {
 
   it.each(REFUSED)('refuses DSH %s', (version) => {
     expect(accepts(manifest.engines.dsh, version)).toBe(false)
+  })
+
+  it.each(['0.4.0-alpha.1', '0.4.0'])('accepts DSH %s in plain SemVer mode as well as prerelease mode', (version) => {
+    // The 0.4 segment starts at its own prerelease so plain `satisfies` also sees alpha.1.
+    expect(satisfies(version, manifest.engines.dsh)).toBe(true)
+    expect(satisfies(version, manifest.engines.dsh, { includePrerelease: true })).toBe(true)
+    for (const peer of DSH_PEERS) {
+      expect(satisfies(version, manifest.peerDependencies[peer])).toBe(true)
+      expect(satisfies(version, manifest.peerDependencies[peer], { includePrerelease: true })).toBe(true)
+    }
   })
 })
