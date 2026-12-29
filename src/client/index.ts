@@ -4,7 +4,6 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { ASSISTANT_STEP_PRIORITY, GenuiAssistantNodeView } from './GenuiAssistantNodeView.tsx'
-import { prefetchGenuiRuntime } from './load-genui-runtime.ts'
 import { ensureGenuiRuntimeStyles } from './genui-runtime-styles.ts'
 import { captureBuiltinAssistant, type AssistantStepEntry } from './builtin-assistant.ts'
 import { borrowReasoningBody, releaseBorrowedReasoningBody, type BorrowableSlotEntry } from './reasoning-body.ts'
@@ -33,11 +32,9 @@ interface LocaleHost {
  * @param ctx - browser Cordis context with the slot service.
  */
 export function apply(ctx: Context): void {
-  // A live plugin reload deletes this plugin's style tags before re-running
-  // apply(). Heal synchronously: the idle prefetch below can be starved in a
-  // busy tab, leaving cards that survived the reload unstyled until then.
+  // Restore styles for cards that survived a live reload. On a cold start
+  // the first GenuiVueCard mount loads the runtime, if a card is needed.
   ensureGenuiRuntimeStyles()
-  prefetchGenuiRuntime()
   const locale = (ctx as Context & { locale: LocaleHost }).locale
   const host = ctx as Context & { slots: AssistantSlotLedger & {
     inject(name: string, register: () => () => void): () => void

@@ -46,14 +46,3 @@ export function loadGenuiRuntime(): Promise<void> {
   })
   return loading
 }
-
-/** Kick off {@link loadGenuiRuntime} without blocking plugin registration. */
-export function prefetchGenuiRuntime(): void {
-  const start = (): void => {
-    void loadGenuiRuntime().catch(() => {
-      // First-card render will retry; boot must not surface a rejected idle task.
-    })
-  }
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(start)
-  else setTimeout(start, 0)
-}
