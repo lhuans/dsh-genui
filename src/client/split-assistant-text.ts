@@ -43,6 +43,9 @@ const OPEN_TAG = /<schemaJson>\s*\r?\n?([\s\S]*)$/
  * @returns ordered segments for mixed markdown + GenUI rendering.
  */
 export function splitAssistantText(text: string, streaming: boolean, interrupted = false): TextSegment[] {
+  // Both supported openers contain this literal. Most replies need no
+  // match iterators or schema buffers, including while text is streaming.
+  if (!text.includes('schemaJson')) return text.length ? [{ kind: 'markdown', text }] : []
   const live = streaming || interrupted
   const segments: TextSegment[] = []
 
